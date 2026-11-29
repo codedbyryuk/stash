@@ -8,6 +8,7 @@ from stash.commands.compressor import compress
 from stash.commands.find import find
 from stash.commands import automation
 from stash.commands import projects
+from stash.commands import git
 
 app = typer.Typer(
     help="Stash — remove the boring parts."
@@ -100,3 +101,9 @@ app.add_typer(
     help="Create projects and manage reusable automation templates."
 )
 app.add_typer(projects.app)
+
+app.add_typer(
+    git.app,
+    name="git",
+    help="Mange Git repositories and workflow."
+)
