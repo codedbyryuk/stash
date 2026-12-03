@@ -1,7 +1,8 @@
 [![PyPI Downloads](https://static.pepy.tech/personalized-badge/stashkit?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads)](https://pepy.tech/projects/stashkit)
+
 # About Stash
 
-**Stash** is a Python CLI tool designed to eliminate boring and repetitive tasks. From organizing directories and finding duplicate files to automating project setups and managing your projects, Stash helps streamline your development workflow.
+**Stash** is a Python CLI tool designed to eliminate boring and repetitive tasks. From organizing directories and finding duplicate files to automating project setups and managing Git repositories, Stash helps streamline your development workflow.
 
 Stash is built with Python and is available on PyPI.
 
@@ -163,6 +164,114 @@ stash unregister my-project
 ```
 
 Unregistering removes the project from Stash's registry without deleting its files.
+
+### Git Integration
+
+Stash includes Git commands for managing repositories directly from the terminal. You can initialize repositories, manage branches and remotes, commit changes, view history, and publish projects to remote repositories.
+
+All Git commands use the name of a registered project.
+
+**Check repository status:**
+
+```bash
+stash git status my-project
+```
+
+**Initialize a Git repository:**
+
+```bash
+stash git init my-project
+```
+
+**Stage project changes:**
+
+```bash
+stash git add my-project
+```
+
+**Commit changes:**
+
+```bash
+stash git commit my-project -m "Initial commit"
+```
+
+**Manage remotes:**
+
+List configured remotes:
+
+```bash
+stash git remote my-project
+```
+
+Set a remote:
+
+```bash
+stash git remote my-project --set https://github.com/username/repository.git [NAME]
+```
+
+Remove a remote:
+
+```bash
+stash git remote my-project --remove [NAME]
+```
+
+**Push changes:**
+
+```bash
+stash git push my-project
+```
+
+Specify a branch:
+
+```bash
+stash git push my-project --branch main
+```
+
+**Manage branches:**
+
+List branches:
+
+```bash
+stash git branch my-project
+```
+
+Create a branch:
+
+```bash
+stash git branch my-project --create feature-name
+```
+
+Switch branches:
+
+```bash
+stash git branch my-project --switch feature-name
+```
+
+Delete a branch:
+
+```bash
+stash git branch my-project --delete feature-name
+```
+
+**View commit history:**
+
+```bash
+stash git log my-project
+```
+
+Limit the number of displayed commits:
+
+```bash
+stash git log my-project --number 5
+```
+
+**Publish a project:**
+
+```bash
+stash git publish my-project
+```
+
+The interactive publishing workflow helps you connect an existing remote or create a new GitHub repository, review project changes, create a commit, and push your project.
 
 ## Tech Stack
 
