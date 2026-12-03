@@ -105,5 +105,5 @@ app.add_typer(projects.app)
 app.add_typer(
     git.app,
     name="git",
-    help="Mange Git repositories and workflow."
+    help="Manage Git repositories and workflow."
 )

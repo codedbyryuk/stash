@@ -9,6 +9,17 @@ from stash.commands.projects import load_projects
 
 app = typer.Typer(help="Manage Git repositories for your projects.")
 
+SENSITIVE_FILES = {
+    ".env",
+    ".env.local",
+    ".env.production",
+    "credentials.json",
+    "secrets.json",
+    "id_rsa",
+    "id_ed25519",
+}
+
+
 def get_project_path(name:str) -> Path:
     data = load_projects()
     project = data["projects"].get(name)
@@ -43,14 +54,14 @@ def get_git_status(path:Path) -> None:
     console.print(result.stdout.strip() or "working tree clean.")
     
     
-@app.command("status")
+@app.command("status",help="Check status of the repository")
 def status_command(
     project: str = typer.Argument(...,help="Registered project name")
 ):
     path = get_project_path(project)
     get_git_status(path)
 
-@app.command("init")
+@app.command("init",help="Initialize a folder")
 def init_command(
     project:str = typer.Argument(...,help="Registered project name")
 ):
@@ -68,7 +79,7 @@ def init_command(
     
     console.print(f"[green]✓[/green] Git initialized in [bold]{project}[/bold]")
     
-@app.command("add")
+@app.command("add",help="Stage files.")
 def add_command(
     project:str = typer.Argument(...,help="Registered project name")
 ):
@@ -87,7 +98,7 @@ def add_command(
     console.print(f"[green]✓[/green] Changes staged for [bold]{project}[/bold]")
     
     
-@app.command("commit")
+@app.command("commit",help="Commit your staged files")
 def commit_command(
     project: str = typer.Argument(...,help="Registered project name."),
     message:str = typer.Option(
@@ -112,7 +123,7 @@ def commit_command(
 
     console.print(result.stdout.strip())
     
-@app.command("remote")
+@app.command("remote",help="Manage your repository URLs.")
 def remote_command(
     project:str = typer.Argument(...,help="Registered project name."),
     remote_name:str = typer.Argument("origin"),
@@ -165,7 +176,7 @@ def remote_command(
     console.print(result.stdout.strip())
     
 
-@app.command("push")
+@app.command("push",help="Push your staged files to Github.")
 def push_command(
     project: str = typer.Argument(..., help="Registered project name."),
     branch: str | None = typer.Option(
@@ -219,7 +230,7 @@ def push_command(
     if result.stderr.strip():
         console.print(result.stderr.strip())
 
-@app.command("branch")
+@app.command("branch",help="Manage your branches.")
 def branch_command(
     project:str = typer.Argument(...,help="Registered project name."),
     create:str | None = typer.Option(
@@ -300,7 +311,7 @@ def branch_command(
     console.print("[bold]Branches:[/bold]")
     console.print(result.stdout.strip())
     
-@app.command("log")
+@app.command("log",help="Check your commit logs.")
 def log_command(
     project:str=typer.Argument(...,help="Registered project name."),
     log_number:str | None=typer.Option(
@@ -336,7 +347,7 @@ def log_command(
         
     console.print(result.stdout.strip())
     
-@app.command("publish")
+@app.command("publish",help="Publish a project to a remote Git repository with an interactive setup, commit, and push workflow.")
 def publish_command(
     project:str = typer.Argument(...,help="Registered project name.")
 ):
@@ -442,3 +453,120 @@ def publish_command(
         else:
             console.print("[red]Invalid choice.[/red]")
             raise typer.Exit(code=1)
+    
+    commit_check = subprocess.run(
+        ["git","-C",str(path),"rev-parse","HEAD"],
+        capture_output=True,
+        text=True
+    )
+    
+    if commit_check.returncode != 0:
+        console.print(
+            "[yellow]This project has no commits yet. "
+            "We'll create the initial commit during publishing.[/yellow]"
+        )
+    else:
+        console.print("[green]Existing commits detected.[/green]")
+        
+    file_result = subprocess.run(
+        ["git","-C",str(path),"status","--short","-z"],
+        capture_output=True,
+        text=True
+    )
+    
+    if file_result.returncode != 0:
+        console.print(f"[red]Git error:[/red] {file_result.stderr.strip()}")
+        raise typer.Exit(code=1)
+    
+    changed_files = [
+        entry[3:]
+        for entry in file_result.stdout.split("\0")
+        if entry
+    ]
+
+    sensitive_found = []
+
+    for file in changed_files:
+        filename = Path(file).name
+
+        if filename in SENSITIVE_FILES:
+            sensitive_found.append(file)
+
+    if sensitive_found:
+        console.print("[bold red]Warning: Potentially sensitive files detected![/bold red]")
+
+        for file in sensitive_found:
+            console.print(f"[red] - {file}[/red]")
+
+        if not file_result.stdout.strip():
+            console.print("[yellow]No changes to publish.[/yellow]")
+            raise typer.Exit()
+
+    console.print("[bold]Files to review:[/bold]")
+    console.print(file_result.stdout.strip())
+    
+    confirm = typer.confirm(
+        "Do you want to stage these changes and continue?",
+        default=False
+    )
+
+    if not confirm:
+        console.print("[yellow]Publishing cancelled.[/yellow]")
+        raise typer.Exit()
+    
+    
+    stage_result = subprocess.run(
+        ["git", "-C", str(path), "add", "-A"],
+        capture_output=True,
+        text=True
+    )
+
+    if stage_result.returncode != 0:
+        console.print(f"[red]Git error:[/red] {stage_result.stderr.strip()}")
+        raise typer.Exit(code=1)
+
+    console.print("[green]Changes staged successfully![/green]")
+    
+   
+    staged_result = subprocess.run(
+        ["git", "-C", str(path), "diff", "--cached", "--stat"],
+        capture_output=True,
+        text=True
+    )
+
+    if staged_result.returncode != 0:
+        console.print(f"[red]Git error:[/red] {staged_result.stderr.strip()}")
+        raise typer.Exit(code=1)
+
+    console.print("[bold]Staged changes:[/bold]")
+    console.print(staged_result.stdout.strip() or "No staged changes.")
+
+
+    commit_message = typer.prompt("Enter commit message")
+
+
+    commit_result = subprocess.run(
+        ["git", "-C", str(path), "commit", "-m", commit_message],
+        capture_output=True,
+        text=True
+    )
+
+    if commit_result.returncode != 0:
+        console.print(f"[red]Git error:[/red] {commit_result.stderr.strip()}")
+        raise typer.Exit(code=1)
+
+    console.print("[green]Commit created successfully![/green]")
+    console.print(commit_result.stdout.strip())
+    
+    push_result = subprocess.run(
+        ["git", "-C", str(path), "push", "-u", selected, "HEAD"],
+        capture_output=True,
+        text=True
+    )
+
+    if push_result.returncode != 0:
+        console.print(f"[red]Push failed:[/red] {push_result.stderr.strip()}")
+        raise typer.Exit(code=1)
+
+    console.print("[green]Project published successfully![/green]")
+    console.print(push_result.stderr.strip())
